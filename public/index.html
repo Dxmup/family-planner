@@ -2,8 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#faf7f2">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#fff0e6">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="manifest" href="manifest.json">
@@ -13,22 +13,26 @@
 </head>
 <body>
 <div id="app">
-  <nav id="sidebar">
-    <div id="clock">
-      <div id="clock-time">--:--</div>
-      <div id="clock-date">&nbsp;</div>
+  <nav id="sidebar" aria-label="Family planner">
+    <div class="planner-brand"><span class="brand-mark" aria-hidden="true">H</span><span>Hensels<span class="brand-sub">Family planner</span></span></div>
+    <button class="nav-btn active" data-view="today" aria-current="page"><span class="nav-icon" aria-hidden="true">⌂</span><span>Today</span></button>
+    <button class="nav-btn" data-view="calendar"><span class="nav-icon" aria-hidden="true">▦</span><span>Calendar</span></button>
+    <button class="nav-btn" data-view="meals"><span class="nav-icon" aria-hidden="true">◫</span><span>Meals</span></button>
+    <button class="nav-btn" data-view="chores"><span class="nav-icon" aria-hidden="true">✓</span><span>Chores</span></button>
+    <button class="nav-btn" id="more-nav" type="button" aria-expanded="false" aria-controls="secondary-nav"><span class="nav-icon" aria-hidden="true">⋯</span><span>More</span></button>
+    <div id="secondary-nav">
+      <button class="nav-btn" data-view="reading"><span class="nav-icon" aria-hidden="true">▤</span><span>Reading</span></button>
+      <button class="nav-btn" data-view="routines"><span class="nav-icon" aria-hidden="true">◷</span><span>Routines</span></button>
+      <button class="nav-btn" data-view="lists"><span class="nav-icon" aria-hidden="true">☷</span><span>Lists</span></button>
+      <button class="nav-btn" data-view="family"><span class="nav-icon" aria-hidden="true">♧</span><span>Family</span></button>
+      <button class="nav-btn" data-view="apps"><span class="nav-icon" aria-hidden="true">◈</span><span>Apps</span></button>
+      <div id="clock">
+        <div id="clock-time">--:--</div>
+        <div id="clock-date">&nbsp;</div>
+      </div>
+      <button class="nav-btn" id="fullscreen-btn"><span class="nav-icon" aria-hidden="true">⛶</span><span>Full screen</span></button>
+      <button class="nav-btn" id="parent-btn"><span class="nav-icon" aria-hidden="true">🔒</span><span>Parent</span></button>
     </div>
-    <button class="nav-btn active" data-view="today"><span class="nav-icon">🏠</span><span>Today</span></button>
-    <button class="nav-btn" data-view="calendar"><span class="nav-icon">📅</span><span>Calendar</span></button>
-    <button class="nav-btn" data-view="meals"><span class="nav-icon">🍽️</span><span>Meals</span></button>
-    <button class="nav-btn" data-view="chores"><span class="nav-icon">⭐</span><span>Chores</span></button>
-    <button class="nav-btn" data-view="reading"><span class="nav-icon">📖</span><span>Reading</span></button>
-    <button class="nav-btn" data-view="routines"><span class="nav-icon">☀️</span><span>Routines</span></button>
-    <button class="nav-btn" data-view="lists"><span class="nav-icon">📝</span><span>Lists</span></button>
-    <button class="nav-btn" data-view="family"><span class="nav-icon">👪</span><span>Family</span></button>
-    <button class="nav-btn" data-view="apps"><span class="nav-icon">🧰</span><span>Apps</span></button>
-    <button class="nav-btn" id="fullscreen-btn" style="margin-top:auto" title="Full screen"><span class="nav-icon">⛶</span><span>Full</span></button>
-    <button class="nav-btn" id="parent-btn"><span class="nav-icon">🔒</span><span>Parent</span></button>
   </nav>
   <main id="main"></main>
 </div>

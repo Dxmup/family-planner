@@ -319,8 +319,8 @@ function updateParentBtn() {
   const btn = $('#parent-btn');
   if (!btn) return;
   btn.innerHTML = s?.parent
-    ? `<span class="nav-icon">🔓</span><span>Parent</span>`
-    : `<span class="nav-icon">🔒</span><span>${s ? 'Display' : 'Log in'}</span>`;
+    ? `<span class="nav-icon" aria-hidden="true">🔓</span><span>Parent</span>`
+    : `<span class="nav-icon" aria-hidden="true">🔒</span><span>${s ? 'Display' : 'Log in'}</span>`;
   btn.title = s
     ? `Logged in as ${s.email}${s.parent ? '' : ' (view only)'} — tap to switch or log out`
     : 'Log in';
@@ -335,7 +335,7 @@ if (document.documentElement.requestFullscreen) {
   });
   document.addEventListener('fullscreenchange', () => {
     $('#fullscreen-btn').querySelector('span:last-child').textContent =
-      document.fullscreenElement ? 'Exit' : 'Full';
+      document.fullscreenElement ? 'Exit full screen' : 'Full screen';
   });
 } else {
   $('#fullscreen-btn').style.display = 'none';
@@ -357,9 +357,34 @@ updateParentBtn();
 
 // ---------- navigation ----------
 
-$$('.nav-btn').forEach(btn => btn.addEventListener('click', () => {
+const moreNav = $('#more-nav');
+
+function setMoreNav(open) {
+  moreNav.setAttribute('aria-expanded', String(open));
+}
+
+moreNav.addEventListener('click', () => setMoreNav(moreNav.getAttribute('aria-expanded') !== 'true'));
+document.addEventListener('click', e => {
+  if (moreNav.getAttribute('aria-expanded') !== 'true') return;
+  if (!e.target.closest('#sidebar') || e.target.closest('.nav-btn:not(#more-nav)')) setMoreNav(false);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && moreNav.getAttribute('aria-expanded') === 'true') {
+    setMoreNav(false);
+    moreNav.focus();
+  }
+});
+
+$$('.nav-btn[data-view]').forEach(btn => btn.addEventListener('click', () => {
   state.view = btn.dataset.view;
-  $$('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+  $$('.nav-btn[data-view]').forEach(b => {
+    b.classList.toggle('active', b === btn);
+    if (b === btn) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
+  const secondary = Boolean(btn.closest('#secondary-nav'));
+  moreNav.classList.toggle('active', secondary);
+  if (secondary && moreNav.getAttribute('aria-expanded') === 'true') moreNav.focus();
   render();
 }));
 
@@ -468,11 +493,15 @@ async function renderToday() {
 
   const eventsHtml = d.events.length ? d.events.map(e => {
     const m = e.member_id ? memberById(e.member_id) : null;
+    const color = /^#[0-9a-f]{6}$/i.test(m?.color || '') ? m.color : 'var(--muted)';
     return `<div class="event-row">
-      <span class="member-dot" style="background:${m ? m.color : 'var(--muted)'}"></span>
+      <span class="member-dot" style="background:${color}"></span>
       <span class="event-time">${e.start_time ? esc(fmtTime(e.start_time)) : 'All day'}</span>
-      <span class="event-title">${esc(e.title)}</span>
-      ${e.location ? `<span class="event-loc">📍 ${esc(e.location)}</span>` : ''}
+      <div class="agenda-event">
+        <span class="event-title">${esc(e.title)}</span>
+        ${e.location ? `<span class="event-loc">${esc(e.location)}</span>` : ""}
+      </div>
+      <span class="agenda-who">${m ? esc(m.name) : "Everyone"}</span>
     </div>`;
   }).join('') : '<div class="empty">No events today — enjoy!</div>';
 
@@ -485,7 +514,7 @@ async function renderToday() {
 
   const choresHtml = d.chores.length ? d.chores.map(c => `
     <div class="chore-line ${c.done ? 'done' : ''}">
-      <button class="chore-check ${c.done ? 'done' : ''}" data-chore="${c.id}">${c.done ? '✓' : ''}</button>
+      <button class="chore-check ${c.done ? 'done' : ''}" data-chore="${c.id}" aria-label="${esc(c.title)}" aria-pressed="${Boolean(c.done)}">${c.done ? '✓' : ''}</button>
       <span>${esc(c.icon)}</span>
       <span class="chore-title">${esc(c.title)}</span>
       ${c.member_id ? `<span class="li-by" style="margin-left:auto">${esc(memberById(c.member_id)?.avatar || '')} ${esc(c.member_name || '')}</span>` : ''}
@@ -522,12 +551,18 @@ async function renderToday() {
   // localStorage, so the wall tablet and each phone keep their own layout.
   const HANDLE = '<span class="drag-handle" title="Drag to rearrange">✥</span>';
   const cards = [
-    { key: 'schedule', html: `<h3>📅 ${focus ? esc(focus.name) + "'s Schedule" : "Today's Schedule"}${HANDLE}</h3>${eventsHtml}` },
-    ...(focus ? [] : [
-      { key: 'meals', html: `<h3>🍽️ Meals${HANDLE}</h3>${mealsHtml}` },
-      { key: 'grocery', html: `<h3>🛒 ${grocery ? esc(grocery.name) : 'Groceries'}${HANDLE}</h3>${groceryHtml}` },
-    ]),
-    { key: 'chores', html: `<h3>⭐ ${focus ? esc(focus.name) + "'s Chores" : "Today's Chores"}${HANDLE}</h3>${choresHtml}` },
+    {
+      key: 'schedule',
+      html: `<h3>${focus ? esc(focus.name) + "’s Schedule" : "Schedule"}${HANDLE}</h3>${eventsHtml}
+        <button type="button" class="agenda-link" id="open-calendar">Open calendar <span aria-hidden="true">↗</span></button>`,
+    },
+    ...(focus ? [] : [{
+      key: 'meals',
+      cls: mealOrder.length ? 'meal-photo' : '',
+      html: `<h3>Meals${HANDLE}</h3>${mealsHtml}`,
+    }]),
+    { key: 'chores', html: `<h3>${focus ? esc(focus.name) + "’s Chores" : "Chores"}${HANDLE}</h3>${choresHtml}` },
+    ...(focus ? [] : [{ key: 'grocery', html: `<h3>${grocery ? esc(grocery.name) : "Groceries"}${HANDLE}</h3>${groceryHtml}` }]),
   ];
   if ((d.due_tasks || []).length) {
     const dueHtml = d.due_tasks.map(t => {
@@ -563,24 +598,23 @@ async function renderToday() {
       ${doneCount === r.items.length ? '<div class="routine-done-banner">🎉 All done!</div>' : ''}
       ${r.items.map(i => `
         <div class="chore-line ${i.done ? 'done' : ''}">
-          <button class="chore-check ${i.done ? 'done' : ''}" data-ritem="${i.id}">${i.done ? '✓' : ''}</button>
+          <button class="chore-check ${i.done ? 'done' : ''}" data-ritem="${i.id}" aria-label="${esc(i.text)}" aria-pressed="${Boolean(i.done)}">${i.done ? '✓' : ''}</button>
           <span>${esc(i.icon)}</span><span class="chore-title">${esc(i.text)}</span>
         </div>`).join('')}`,
     });
   }
 
-  let order = [];
-  try { order = JSON.parse(localStorage.getItem('fp_today_order')) || []; } catch { /* ignore */ }
-  cards.sort((a, b) => {
-    const ia = order.indexOf(a.key), ib = order.indexOf(b.key);
-    return (ia === -1 ? order.length + cards.indexOf(a) : ia) -
-           (ib === -1 ? order.length + cards.indexOf(b) : ib);
-  });
+  let order;
+  try { order = JSON.parse(localStorage.getItem('fp_today_order')); } catch { /* ignore stale data */ }
+  if (Array.isArray(order)) {
+    const savedPositions = new Map(order.map((key, index) => [key, index]));
+    cards.sort((a, b) => (savedPositions.get(a.key) ?? order.length) - (savedPositions.get(b.key) ?? order.length));
+  }
   const gridHtml = cards.map(c =>
     `<div class="card today-card ${c.cls || ''}" data-key="${c.key}">${c.html}</div>`).join('');
 
   const focusChips = `
-    <div class="member-filter" style="margin-bottom:14px">
+    <div class="member-filter today-members">
       <button class="member-chip ${!focus ? 'active' : ''}" data-focus="">👪 Everyone</button>
       ${state.members.map(m => `
         <button class="member-chip ${focus?.id === m.id ? 'active' : ''}" data-focus="${m.id}"
@@ -588,20 +622,20 @@ async function renderToday() {
     </div>`;
 
   $('#main').innerHTML = `
-    <div class="view-header">
-      <div>
-        <div class="view-title">${focus ? `${esc(focus.avatar)} ${esc(focus.name)}'s Day` : `Good ${greeting()}!`}</div>
-        <div class="view-sub">${DOW[day.getDay()]}, ${MONTHS[day.getMonth()]} ${day.getDate()}, ${day.getFullYear()}${focus ? ` · back to everyone in ${FOCUS_MINUTES} min` : ''}</div>
+    <div class="view-header today-header">
+      <div class="hero-copy">
+        <div class="today-date">${day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+        <h1 class="view-title">${focus ? `${esc(focus.name)}’s day` : `Good <em>${greeting()}.</em>`}</h1>
+        ${focus ? `<p class="focus-note">Back to everyone in ${FOCUS_MINUTES} min</p>` : ""}
+        <div class="header-actions">
+          <button class="btn" id="quick-add-event">+ Add event</button>
+          <button class="btn ghost" id="add-extra">Add announcement or countdown</button>
+        </div>
       </div>
-      <div class="header-actions">
-        ${weather}
-        <button class="btn ghost small" id="add-extra">+ 📣 / 🎉</button>
-        <button class="btn" id="quick-add-event">+ Add Event</button>
-      </div>
+      ${weather ? `<div class="hero-weather">${weather}</div>` : ""}
     </div>
     ${focusChips}
-    ${focus ? '' : annHtml}
-    ${focus ? '' : cdHtml}
+    ${focus ? '' : `<div class="today-notes">${annHtml}${cdHtml}</div>`}
     <div class="today-grid" id="today-grid">${gridHtml}</div>`;
 
   $$('[data-focus]').forEach(chip => chip.addEventListener('click', () => {
@@ -609,6 +643,7 @@ async function renderToday() {
     setTodayFocus(v === '' || Number(v) === state.todayFocus ? null : Number(v));
   }));
   $$('#today-grid .drag-handle').forEach(h => h.addEventListener('pointerdown', startCardDrag));
+  $('#open-calendar').addEventListener('click', () => $('#sidebar [data-view="calendar"]').click());
   $('#quick-add-event').addEventListener('click', () => eventForm({ date: d.date }));
   $('#add-extra').addEventListener('click', extrasForm);
   $$('.chore-check[data-chore]').forEach(btn => btn.addEventListener('click', async () => {
@@ -795,17 +830,19 @@ async function renderCalendar() {
   $('#main').innerHTML = `
     <div class="view-header">
       <div class="cal-controls">
-        <button class="btn ghost small" id="cal-prev">‹</button>
-        <div class="view-title" style="min-width:250px;text-align:center">${MONTHS[mo]} ${y}</div>
-        <button class="btn ghost small" id="cal-next">›</button>
+        <button class="btn ghost small" id="cal-prev" aria-label="Previous month">‹</button>
+        <div class="view-title calendar-month">${MONTHS[mo]} ${y}</div>
+        <button class="btn ghost small" id="cal-next" aria-label="Next month">›</button>
         <button class="btn ghost small" id="cal-today">Today</button>
       </div>
       <button class="btn" id="add-event">+ Add Event</button>
     </div>
     <div class="member-filter" style="margin-bottom:14px">${chips}</div>
-    <div class="cal-grid">
-      ${DOW.map(d => `<div class="cal-dow">${d}</div>`).join('')}
-      ${cells}
+    <div class="grid-scroll" tabindex="0" role="region" aria-label="Monthly calendar">
+      <div class="cal-grid">
+        ${DOW.map(d => `<div class="cal-dow">${d}</div>`).join('')}
+        ${cells}
+      </div>
     </div>`;
 
   $('#cal-prev').addEventListener('click', () => { state.calMonth = new Date(y, mo - 1, 1); renderCalendar(); });
@@ -953,7 +990,7 @@ async function renderMeals() {
         <button class="btn ghost" id="recipe-box">📖 Recipe Box</button>
       </div>
     </div>
-    <div class="week-grid">${heads.join('')}${rows}</div>`;
+    <div class="grid-scroll" tabindex="0" role="region" aria-label="Weekly meal plan"><div class="week-grid">${heads.join('')}${rows}</div></div>`;
 
   $('#recipe-box').addEventListener('click', () => recipeBox(recipes));
   $('#meal-plans').addEventListener('click', async () => {
@@ -1241,7 +1278,10 @@ async function renderChores() {
            <span class="star-count">⭐ ${weeklyFor(g.member.id)} this week</span></div>`
       : `<div class="chore-member-head"><span class="avatar">🎉</span><span class="name">Family Bucket</span>
            <span class="star-count">⭐ ${weeklyFamily} this week</span></div>`;
-    return `<div class="chore-member-block">${head}<div class="week-grid">${headRow.join('')}${rows}</div></div>`;
+    const label = g.member ? `${g.member.name}'s weekly chores` : 'Weekly family chores';
+    return `<div class="chore-member-block">${head}
+      <div class="grid-scroll" tabindex="0" role="region" aria-label="${esc(label)}"><div class="week-grid">${headRow.join('')}${rows}</div></div>
+    </div>`;
   }).join('');
 
   const bonusListHtml = bonusPoints.length ? `
